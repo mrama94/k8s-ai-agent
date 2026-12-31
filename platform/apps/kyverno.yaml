@@ -16,7 +16,12 @@ spec:
       valuesObject:
         admissionController: { replicas: 1 }
         backgroundController: { replicas: 1 }
-        reportsController: { replicas: 1 }
+        reportsController:
+          replicas: 1
+          # The chart's 128Mi is too little: the background scan verifies the agent image's signature, and at the limit the
+          # controller was not killed but thrashed, using over 3 CPU cores.
+          resources:
+            limits: { memory: 256Mi }
         cleanupController: { enabled: false }
         # Hook Jobs for upgrades from old versions and for `helm uninstall`. Argo CD needs neither.
         crds:
