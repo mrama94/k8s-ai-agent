@@ -34,7 +34,7 @@ langgraph-checkpoint-sqlite==3.1.1
 langgraph-prebuilt==1.1.0
 langgraph-sdk==0.4.5
 langsmith==0.14.4
-multidict==6.9.1
+multidict==7.3.0
 oauthlib==4.0.1
 ollama==0.6.3
 opentelemetry-api==1.45.0
