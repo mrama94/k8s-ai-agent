@@ -8,8 +8,9 @@ resources:
   - service.yaml
   - alert-webhook-token.sealedsecret.yaml   # encrypted; see bootstrap/sealed-secrets
   - ghcr-pull.sealedsecret.yaml             # encrypted credential to pull the private image
-# The one place the agent image is set. CI (.github/workflows/agent-image.yml) rewrites newName and newTag after each
-# build, and Argo CD rolls the agent out. Do not edit these two lines by hand.
+# The one place the agent image is set. CI (.github/workflows/agent-image.yml) rewrites newName, newTag and digest after
+# each scanned and signed build, and Argo CD rolls the agent out. The digest (added by the first such build) pins the
+# exact bytes that were scanned. Do not edit these lines by hand.
 images:
   - name: k8s-agent
     newName: ghcr.io/mrama94/k8s-agent

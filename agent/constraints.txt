@@ -1,14 +1,14 @@
 # Every package in the tested agent image (pip freeze, Python 3.12). Update together with requirements.txt:
 #   pip install -r requirements.txt -c constraints.txt   then   pip freeze > constraints.txt
 aiohappyeyeballs==2.7.1
-aiohttp==3.14.3
+aiohttp==3.14.4
 aiosignal==1.4.0
 aiosqlite==0.22.1
 annotated-doc==0.0.5
 annotated-types==0.8.0
 anyio==4.15.1
 attrs==26.1.0
-certifi==2026.7.22
+certifi==2026.10.18
 charset-normalizer==3.5.2
 click==8.5.0
 distro==1.9.0
@@ -35,7 +35,7 @@ langgraph-prebuilt==1.1.0
 langgraph-sdk==0.4.5
 langsmith==0.14.4
 multidict==6.9.1
-oauthlib==4.0.0
+oauthlib==4.0.1
 ollama==0.6.3
 opentelemetry-api==1.45.0
 orjson==3.12.0

@@ -1,7 +1,12 @@
 name: agent-image
 
-# Builds the agent image, pushes it to GitHub Container Registry, and commits the new tag into
-# apps/agent/kustomization.yaml. Argo CD sees that commit and rolls the agent out. Nothing is deployed from here directly.
+# Builds the agent image, pushes it to GitHub Container Registry, scans it, signs it, and commits the new tag and digest
+# into apps/agent/kustomization.yaml. Argo CD sees that commit and rolls the agent out. Nothing is deployed from here
+# directly, and an image that fails the scan is never written into git, so it is never deployed.
+#
+# Supply chain, in order: unit tests -> build and push -> Trivy (fail on fixable CRITICAL CVEs) -> Syft SBOM ->
+# cosign keyless signature and SBOM attestation (GitHub OIDC, no keys to store) -> deploy by digest.
+# Every action is pinned to a commit SHA and every tool image to a digest; Dependabot proposes updates.
 on:
   push:
     branches: [main]
@@ -12,7 +17,8 @@ on:
 
 permissions:
   contents: write   # to commit the new image tag
-  packages: write   # to push to ghcr.io
+  packages: write   # to push the image, its signature and its attestation to ghcr.io
+  id-token: write   # cosign keyless signing with the workflow's OIDC identity
 
 # One build at a time, so two quick pushes cannot race to write the tag.
 concurrency:
@@ -21,15 +27,17 @@ concurrency:
 
 env:
   IMAGE: ghcr.io/${{ github.repository_owner }}/k8s-agent
+  TRIVY: aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+  SYFT: anchore/syft:v1.58.0@sha256:1be4f32a53fdf0e20751603b88a26853044648089a017cc5cad7f5778a9fda03
 
 jobs:
   build-and-publish:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       # An image is never built from code whose tests fail.
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.12"
           cache: pip
@@ -44,35 +52,76 @@ jobs:
         run: echo "value=sha-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
 
       # The nodes of the kind cluster run on Apple Silicon, so the image is built for linux/arm64.
-      - uses: docker/setup-qemu-action@v3
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3.7.0
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
 
-      - uses: docker/login-action@v3
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - uses: docker/build-push-action@v6
+      - id: build
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: agent
           platforms: linux/arm64
           push: true
           tags: ${{ env.IMAGE }}:${{ steps.tag.outputs.value }}
-          # Links the package to this repository, so it stays private and the repo's token can push to it.
+          # Links the package to this repository, so the repo's token can push to it.
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      - name: Point the agent at the new image
+      # The gate: a fixable CRITICAL vulnerability stops the run here, before the tag is committed. HIGH and unfixed
+      # findings are listed in the log but do not block. A justified exception goes in .trivyignore with a reason.
+      - name: Scan the image for vulnerabilities (Trivy)
+        env:
+          REF: ${{ env.IMAGE }}@${{ steps.build.outputs.digest }}
         run: |
-          sed -i -E "s|newName: .*|newName: ${IMAGE}|; s|newTag: .*|newTag: ${{ steps.tag.outputs.value }}|" apps/agent/kustomization.yaml
+          trivy() {
+            docker run --rm -v "$HOME/.docker/config.json:/root/.docker/config.json:ro" -v "$PWD/.trivyignore:/src/.trivyignore:ro" \
+              "$TRIVY" image --quiet --platform linux/arm64 --scanners vuln --ignorefile /src/.trivyignore "$@" "$REF"
+          }
+          trivy --severity CRITICAL,HIGH --format table
+          trivy --severity CRITICAL --ignore-unfixed --exit-code 1 --format table
+
+      - name: Generate the SBOM (Syft, SPDX)
+        env:
+          REF: ${{ env.IMAGE }}@${{ steps.build.outputs.digest }}
+        run: |
+          docker run --rm -v "$HOME/.docker/config.json:/root/.docker/config.json:ro" \
+            "$SYFT" "registry:$REF" --platform linux/arm64 -q -o spdx-json > sbom.spdx.json
+          jq -r '"SBOM: \(.packages | length) packages"' sbom.spdx.json
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: sbom-${{ steps.tag.outputs.value }}
+          path: sbom.spdx.json
+
+      # Keyless: the signature is bound to this workflow on this repository through GitHub's OIDC token, and recorded
+      # in the public Sigstore transparency log. Verify with the command in docs/SUPPLY-CHAIN.md.
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: Sign the image and attach the SBOM attestation (cosign)
+        env:
+          REF: ${{ env.IMAGE }}@${{ steps.build.outputs.digest }}
+        run: |
+          cosign sign --yes "$REF"
+          cosign attest --yes --type spdxjson --predicate sbom.spdx.json "$REF"
+
+      # Deploy by digest: the cluster runs exactly the bytes that were scanned and signed. The tag stays for reading.
+      - name: Point the agent at the new image
+        env:
+          TAG: ${{ steps.tag.outputs.value }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          ./scripts/ci/set-agent-image.sh apps/agent/kustomization.yaml "$IMAGE" "$TAG" "$DIGEST"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add apps/agent/kustomization.yaml
           if git diff --cached --quiet; then echo "tag already current"; exit 0; fi
-          git commit -m "ci: deploy agent image ${{ steps.tag.outputs.value }}"
+          git commit -m "ci: deploy agent image $TAG"
           git pull --rebase origin main
           git push origin HEAD:main

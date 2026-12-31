@@ -1,0 +1,16 @@
+# Keeps the pins fresh. Every pin in this repo is exact (actions by commit SHA, the base image by digest, Python
+# packages by version), so nothing changes until a pull request like these is reviewed, passes CI and is merged.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    groups:
+      actions: { patterns: ["*"] }
+  - package-ecosystem: docker
+    directory: /agent
+    schedule: { interval: weekly }
+  - package-ecosystem: pip
+    directory: /agent
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 5
