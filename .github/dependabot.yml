@@ -1,5 +1,8 @@
 # Keeps the pins fresh. Every pin in this repo is exact (actions by commit SHA, the base image by digest, Python
 # packages by version), so nothing changes until a pull request like these is reviewed, passes CI and is merged.
+#
+# Only minor and patch updates are proposed: those are safe to merge once CI is green. Major upgrades (and new Python
+# versions) are planned work, done by hand, because they can break APIs and must move together with CI's Python.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -7,10 +10,20 @@ updates:
     schedule: { interval: weekly }
     groups:
       actions: { patterns: ["*"] }
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: docker
     directory: /agent
     schedule: { interval: weekly }
+    ignore:
+      # Stay on Python 3.12 (CI tests on 3.12); new digests of 3.12-slim, which carry OS security fixes, still come.
+      - dependency-name: python
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
   - package-ecosystem: pip
     directory: /agent
     schedule: { interval: weekly }
     open-pull-requests-limit: 5
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]

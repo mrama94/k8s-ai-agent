@@ -88,12 +88,17 @@ jobs:
           trivy --severity CRITICAL,HIGH --format table
           trivy --severity CRITICAL --ignore-unfixed --exit-code 1 --format table
 
+      # The Syft image has no HOME, so it cannot find a mounted Docker config: credentials go in its own variables.
+      # `-e NAME` without a value copies it from this step's env, so the token never appears on a command line.
       - name: Generate the SBOM (Syft, SPDX)
         env:
           REF: ${{ env.IMAGE }}@${{ steps.build.outputs.digest }}
+          SYFT_REGISTRY_AUTH_AUTHORITY: ghcr.io
+          SYFT_REGISTRY_AUTH_USERNAME: ${{ github.actor }}
+          SYFT_REGISTRY_AUTH_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          docker run --rm -v "$HOME/.docker/config.json:/root/.docker/config.json:ro" \
-            "$SYFT" "registry:$REF" --platform linux/arm64 -q -o spdx-json > sbom.spdx.json
+          docker run --rm -e SYFT_REGISTRY_AUTH_AUTHORITY -e SYFT_REGISTRY_AUTH_USERNAME -e SYFT_REGISTRY_AUTH_PASSWORD \
+            "$SYFT" "registry:$REF" --platform linux/arm64 -o spdx-json > sbom.spdx.json
           jq -r '"SBOM: \(.packages | length) packages"' sbom.spdx.json
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
