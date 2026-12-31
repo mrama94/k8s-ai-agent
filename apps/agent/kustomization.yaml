@@ -14,5 +14,5 @@ resources:
 images:
   - name: k8s-agent
     newName: ghcr.io/mrama94/k8s-agent
-    newTag: sha-475028b
-    digest: sha256:7a26c803c90a7814acd237ce2f872a2c4677c41021fa22c9b4384cf23b44ca43
+    newTag: sha-baf29b9
+    digest: sha256:0d63ed3e0e9bdf97641b2fd41b94bf142f66e9410fa5e7a9fa8defd4232584af
