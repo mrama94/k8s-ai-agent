@@ -1,0 +1,29 @@
+# Blocks pods that could take over the node, in both namespaces this repo's own workloads run in. This is the agent's
+# third safety layer: even if its guards had a bug and RBAC allowed the patch, the API server refuses the object. The
+# agent dry-runs every patch before it asks for approval, so the refusal shows up in the plan, not after the click.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: block-host-access
+spec:
+  validationActions: [Deny]
+  failurePolicy: Fail
+  matchConstraints:
+    namespaceSelector:
+      matchExpressions:
+        - { key: kubernetes.io/metadata.name, operator: In, values: [ai-agent, demo] }
+    resourceRules:
+      - { apiGroups: [""], apiVersions: [v1], operations: [CREATE, UPDATE], resources: [pods] }
+  variables:
+    - name: containers
+      expression: >-
+        object.spec.containers + object.spec.?initContainers.orValue([]) + object.spec.?ephemeralContainers.orValue([])
+  validations:
+    - expression: "variables.containers.all(c, c.?securityContext.?privileged.orValue(false) == false)"
+      message: Privileged containers are not allowed.
+    - expression: >-
+        object.spec.?hostNetwork.orValue(false) == false && object.spec.?hostPID.orValue(false) == false &&
+        object.spec.?hostIPC.orValue(false) == false
+      message: Sharing the node's network, process or IPC namespace is not allowed.
+    - expression: "object.spec.?volumes.orValue([]).all(v, !has(v.hostPath))"
+      message: hostPath volumes are not allowed.

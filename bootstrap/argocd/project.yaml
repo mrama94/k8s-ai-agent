@@ -5,21 +5,27 @@ metadata:
   name: platform
   namespace: argocd
 spec:
-  description: Platform (Prometheus, Alertmanager, Loki, Alloy, Grafana, Sealed Secrets)
+  description: Platform (Prometheus, Alertmanager, Loki, Alloy, Grafana, Sealed Secrets, Kyverno and its policies)
   sourceRepos:
     - git@github.com:mrama94/k8s-ai-agent.git
     - https://prometheus-community.github.io/helm-charts
     - https://grafana.github.io/helm-charts
     - https://bitnami.github.io/sealed-secrets
+    - https://kyverno.github.io/kyverno
   destinations:
     - server: https://kubernetes.default.svc
       namespace: monitoring
     - server: https://kubernetes.default.svc
       namespace: sealed-secrets
-  # The charts create cluster-wide RBAC and the namespace; the Alloy chart also ships one CRD (PodLogs).
+    - server: https://kubernetes.default.svc
+      namespace: kyverno
+  # The charts create cluster-wide RBAC and the namespace; the Alloy chart also ships one CRD (PodLogs),
+  # and Kyverno ships its own. The last two kinds are the policies in platform/policies.
   # Nothing else cluster-scoped is allowed.
   clusterResourceWhitelist:
     - { group: "", kind: Namespace }
     - { group: rbac.authorization.k8s.io, kind: ClusterRole }
     - { group: rbac.authorization.k8s.io, kind: ClusterRoleBinding }
     - { group: apiextensions.k8s.io, kind: CustomResourceDefinition }
+    - { group: policies.kyverno.io, kind: ValidatingPolicy }
+    - { group: policies.kyverno.io, kind: ImageValidatingPolicy }

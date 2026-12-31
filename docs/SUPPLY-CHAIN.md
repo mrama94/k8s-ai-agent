@@ -59,11 +59,20 @@ cosign verify-attestation "$IMG" --type spdxjson \
 trivy image --platform linux/arm64 --severity CRITICAL,HIGH "$IMG"
 ```
 
+## Enforced in the cluster
+
+Signing only matters if something checks it. Kyverno refuses any pod in `ai-agent` unless cosign proves that the
+`agent-image.yml` workflow on `main` signed its image ([verify-agent-image.yaml](../platform/policies/verify-agent-image.yaml)).
+Prove it with `./scripts/test-policies.sh`, which offers the cluster the signed image, an unsigned one and a foreign one.
+
+What this costs: creating an agent pod now depends on Kyverno, ghcr.io and Sigstore being reachable (`failurePolicy: Fail`).
+A pod that is already running is not affected.
+
 ## Not done yet
 
-- **The cluster does not enforce signatures.** Nothing stops an unsigned image from running if someone edits the
-  manifest by hand. The next step is a Kyverno `verifyImages` policy that admits the agent only with a valid signature
-  from this workflow.
+- **A brand-new cluster has a short gap.** Argo CD installs the agent and Kyverno at the same time, so the first agent
+  pod may start before the policy exists. Every later pod is checked.
+
 - **No SLSA provenance verification.** BuildKit attaches minimal provenance, but nothing checks it.
 - **Images already running are not re-scanned** when new CVEs are published. A scheduled scan of the deployed digest
   would close that gap.

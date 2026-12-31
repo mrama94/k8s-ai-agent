@@ -27,7 +27,7 @@ join_yaml() { # prints each file followed by a document separator
   for f in "$@"; do cat "$f"; printf '\n---\n'; done
 }
 
-for dir in apps/agent demo/base platform/secrets platform/grafana/dashboards; do
+for dir in apps/agent demo/base platform/secrets platform/policies platform/grafana/dashboards; do
   if kubectl kustomize "$dir" > "$WORK/out.yaml" 2> "$WORK/err.txt"; then
     validate "kustomize $dir" "$WORK/out.yaml"
   else

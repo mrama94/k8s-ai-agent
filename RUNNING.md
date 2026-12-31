@@ -225,7 +225,7 @@ this cluster, holding its private key, can decrypt them. Two things stay on your
 |---|---|---|
 | `~/.config/k8s-agent-lab/sealed-secrets-key.yaml` | The decryption key. Back it up again if the cluster's key changes: `./bootstrap/sealed-secrets/key.sh backup` | The sealed files in git cannot be decrypted by a rebuilt cluster. Run `./bootstrap/sealed-secrets/regenerate.sh`, commit the three new files, re-run bootstrap. |
 | `~/.config/k8s-agent-lab/argocd-deploy-key` | Lets Argo CD read the private repo | Create a new key pair and add the public half to the repo as a read-only deploy key. |
-| `~/.config/k8s-agent-lab/ghcr-read-token` | Source of the sealed image pull secret (a classic token with only `read:packages`). It expires on the date you chose. | Make a new token, save it to that file, run `./bootstrap/sealed-secrets/seal-ghcr-pull.sh`, commit the file. |
+| `~/.config/k8s-agent-lab/ghcr-read-token` | Source of the sealed image pull secret (a classic token with only `read:packages`). It expires on the date you chose. | Make a new token, save it to that file, run `./bootstrap/sealed-secrets/seal-ghcr-pull.sh`, commit both files it writes (one for the agent, one for Kyverno). |
 
 To seal a new secret from a live one: `./bootstrap/sealed-secrets/seal.sh <namespace> <name> <output-file>`. Never commit a plain
 Secret manifest.

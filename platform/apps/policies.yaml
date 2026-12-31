@@ -1,0 +1,23 @@
+# The admission policies, plus the sealed credential Kyverno uses to read the private agent image's signature.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: policies
+  namespace: argocd
+spec:
+  project: platform
+  source:
+    repoURL: git@github.com:mrama94/k8s-ai-agent.git
+    targetRevision: main
+    path: platform/policies
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kyverno
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    syncOptions:
+      # The CRDs come from the kyverno and sealed-secrets apps; do not fail the first sync if they are a moment late.
+      - SkipDryRunOnMissingResource=true
+    retry:
+      limit: 10
+      backoff: { duration: 10s, factor: 2, maxDuration: 3m }

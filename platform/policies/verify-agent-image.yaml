@@ -1,0 +1,36 @@
+# The agent runs only if cosign proves that .github/workflows/agent-image.yml, on main in this repository, signed the
+# image. An image built by hand, by a fork or by another workflow is refused, even if it sits in the same registry.
+apiVersion: policies.kyverno.io/v1
+kind: ImageValidatingPolicy
+metadata:
+  name: verify-agent-image
+spec:
+  validationActions: [Deny]
+  failurePolicy: Fail
+  webhookConfiguration:
+    timeoutSeconds: 30          # the first check downloads the Sigstore trust root and the signature
+  matchConstraints:
+    namespaceSelector:
+      matchLabels: { kubernetes.io/metadata.name: ai-agent }
+    resourceRules:
+      - { apiGroups: [""], apiVersions: [v1], operations: [CREATE, UPDATE], resources: [pods] }
+  matchImageReferences:
+    - glob: ghcr.io/mrama94/k8s-agent*
+  credentials:
+    secrets: [ghcr-pull]        # in the kyverno namespace: the package is private, and so are its signatures
+  validationConfigurations:
+    mutateDigest: false         # git already pins the digest; changing the object would show as drift in Argo CD
+    verifyDigest: true
+    required: true
+  attestors:
+    - name: workflow
+      cosign:
+        keyless:
+          identities:
+            - issuer: https://token.actions.githubusercontent.com
+              subject: https://github.com/mrama94/k8s-ai-agent/.github/workflows/agent-image.yml@refs/heads/main
+        ctlog:
+          url: https://rekor.sigstore.dev
+  validations:
+    - expression: "images.containers.map(image, verifyImageSignatures(image, [attestors.workflow])).all(count, count > 0)"
+      message: The agent image is not signed by this repository's agent-image workflow on main.

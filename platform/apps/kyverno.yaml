@@ -1,0 +1,53 @@
+# Kyverno checks every object at admission, outside the agent's own code. Its policies are the `policies` app.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: kyverno
+  namespace: argocd
+spec:
+  project: platform
+  source:
+    repoURL: https://kyverno.github.io/kyverno
+    chart: kyverno
+    targetRevision: 3.10.0
+    helm:
+      releaseName: kyverno
+      # Sized for a laptop: one replica of each controller, and no cleanup controller because no cleanup policy exists.
+      valuesObject:
+        admissionController: { replicas: 1 }
+        backgroundController: { replicas: 1 }
+        reportsController: { replicas: 1 }
+        cleanupController: { enabled: false }
+        # Hook Jobs for upgrades from old versions and for `helm uninstall`. Argo CD needs neither.
+        crds:
+          migration: { enabled: false }
+          # Install only the two policy types this repo uses. The full set is about 6 MB of schemas, which made the Argo CD
+          # controller run out of memory. The legacy kyverno.io types are not enforced by Kyverno 1.20 in any case.
+          groups:
+            kyverno:
+              clusterpolicies: false
+              policies: false
+              cleanuppolicies: false
+              clustercleanuppolicies: false
+            policies:
+              namespacedvalidatingpolicies: false
+              namespacedimagevalidatingpolicies: false
+              mutatingpolicies: false
+              namespacedmutatingpolicies: false
+              generatingpolicies: false
+              deletingpolicies: false
+              namespaceddeletingpolicies: false
+        webhooksCleanup: { enabled: false }
+        policyReportsCleanup: { enabled: false }
+        upgrade: { legacyPolicyCheck: { enabled: false } }
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kyverno
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true   # the CRDs are too big for the annotation a client-side apply stores
+    retry:
+      limit: 10
+      backoff: { duration: 10s, factor: 2, maxDuration: 3m }

@@ -1,0 +1,8 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - block-host-access.yaml
+  - verify-agent-image.yaml
+  - workload-standards-agent.yaml
+  - workload-standards-demo.yaml
+  - ghcr-pull.sealedsecret.yaml   # encrypted; lets Kyverno read the private image's signature

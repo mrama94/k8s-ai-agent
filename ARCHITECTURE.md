@@ -130,7 +130,7 @@ Tools return small, tidy output because a small model gets lost in long dumps. T
 | `patch_resource` | Edit one Deployment, StatefulSet, DaemonSet, Job, CronJob, Service or ConfigMap |
 | `delete_resource` | Delete a Job, CronJob, Service or ConfigMap |
 
-## Two layers of safety
+## Three layers of safety
 
 ```
    model's plan ──► GUARDS (our code) ──► approval (you) ──► GUARDS again ──► Kubernetes API
@@ -154,6 +154,13 @@ Services, endpoints, Deployments, ReplicaSets, StatefulSets, DaemonSets, Jobs an
 read ConfigMaps only in `demo`, patch a fixed set of kinds only in `demo`, patch nodes (for labels), and **nothing** for
 Secrets, RBAC objects, creating objects, or other namespaces. A test (`agent/tests/test_rbac.py`) pins this exact list, so a
 permission can only be added by changing the test as well.
+
+**Layer 3: admission policies (hard limit, in Kubernetes).** RBAC decides *which* objects the agent may patch; Kyverno
+decides *what they may contain*. In `demo` it refuses privileged containers, host namespaces and hostPath volumes. The
+agent dry-runs each patch before asking you, so a refusal shows up in the plan. In the agent's own namespace Kyverno also
+requires resource limits, a digest, and a signature from this repository's workflow. The policies are in
+`platform/policies/`; `./scripts/test-policies.sh` proves them on a running cluster. In `demo`, missing limits and
+`:latest` tags are only reported (`kubectl -n demo get policyreports`), because the test scenarios break those rules on purpose.
 
 **Other protections**
 - Text from the cluster (logs, events, alert text) is marked as untrusted in the prompts, and alert text is cleaned.
@@ -286,7 +293,7 @@ RUNNING.md  TESTING.md  ARCHITECTURE.md   how to run it, what to test, this page
   required fields, confidence ratings, retries for missing details, and code doing the checks that matter.
 - **Approval before every change**, because a 7B model still makes wrong plans (we saw it propose labelling the wrong
   node and rolling back a Deployment with no history).
-- **Two safety layers** so one mistake is not enough to cause damage.
+- **Three safety layers** so one mistake is not enough to cause damage.
 - **Background jobs with polling**, because local model runs take minutes.
 - **Alerts feed the same flow as chat**, so there is one path to test and one place to approve.
 

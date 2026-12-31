@@ -55,7 +55,7 @@ kubectl apply -k "$ROOT/demo/base"          # the agent's Roles live in this nam
 kubectl apply -f "$ROOT/bootstrap/root-app.yaml"
 
 echo "==> 6/7 waiting for everything Argo CD pulls from git (the agent image downloads here, so allow a few minutes)"
-for app in sealed-secrets secrets loki alloy grafana-dashboards grafana prometheus agent; do
+for app in sealed-secrets secrets kyverno policies loki alloy grafana-dashboards grafana prometheus agent; do
   until kubectl -n argocd get application "$app" >/dev/null 2>&1; do sleep 3; done
   kubectl -n argocd wait --for=jsonpath='{.status.health.status}'=Healthy "application/$app" --timeout=900s
 done
