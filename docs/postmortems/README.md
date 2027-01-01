@@ -9,6 +9,7 @@ repeat the mistake.
 | 2026-10-03 | [Agent runs hang and the UI freezes](2026-10-03-agent-runs-hang.md) | Runs stuck for minutes to indefinitely; fixes delayed | Closed |
 | 2026-10-24 | [Evaluation harness mis-scored the agent](2026-10-24-eval-harness-misscored.md) | Baseline under-reported the agent (4/16 vs 6/16) | Closed |
 | 2026-10-24 | [Prompt change regressed plan quality](2026-10-24-plan-quality-regression.md) | Correct plans fell from 7/16 to 5/15 | Mitigated, not yet re-measured |
+| 2026-12-31 | [An audit-only policy misled the agent](2026-12-31-audit-policy-misled-agent.md) | v3 evaluation invalid (4/16) | Mitigated, not yet re-measured |
 
 Use [TEMPLATE.md](TEMPLATE.md) for a new one. Name the file `YYYY-MM-DD-short-title.md` and add it to the table.
 

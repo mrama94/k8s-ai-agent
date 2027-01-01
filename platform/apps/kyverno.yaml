@@ -23,6 +23,12 @@ spec:
           resources:
             limits: { memory: 256Mi }
         cleanupController: { enabled: false }
+        # No events for policy violations. The audit policy on demo posted over 100 warnings there, and the agent (which reads
+        # events to find faults) blamed them for unrelated problems. Policy reports still hold every result, and a blocked
+        # request still gets its error message. See docs/postmortems/2026-12-31-audit-policy-misled-agent.md
+        features:
+          omitEvents:
+            eventTypes: [PolicyApplied, PolicySkipped, PolicyViolation]
         # Hook Jobs for upgrades from old versions and for `helm uninstall`. Argo CD needs neither.
         crds:
           migration: { enabled: false }

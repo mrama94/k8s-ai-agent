@@ -50,7 +50,7 @@ fixed one failure class and created another.
 | Rollback guard returns a readable reason ("'x' is not a Deployment; rollback works only on Deployments") | mitigate | done |
 | If a patch is invalid JSON, retry the model once with the parse error, and keep the retry only if it is valid | mitigate | done |
 | Plan prompt: StatefulSets need patch **and** `delete_pod`; rollback is Deployment-only | prevent | done |
-| Re-run the full evaluation on v3 and compare with baseline and v2 | detect | **open** |
+| Re-run the full evaluation on v3 and compare with baseline and v2 | detect | **open** (the 2026-12-31 run was [invalid](2026-12-31-audit-policy-misled-agent.md)) |
 | One change per release when tuning prompts | process | **open** |
 | Held-out scenarios and 3 runs per scenario | detect | **open** |
 
